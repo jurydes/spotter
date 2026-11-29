@@ -292,6 +292,24 @@
       "chapter": 2,
       "number": 11,
       "standalone": false
+    },
+    {
+      "title": "BOOKER, ПАЗНЯКС, БЭНГ, ДЕВИАНТНЫЙ ДИАЛЕКТ x DJ CHAPO",
+      "artists": [
+        "BOOKER",
+        "ПАЗНЯКС",
+        "БЭНГ",
+        "ДЕВИАНТНЫЙ ДИАЛЕКТ",
+        "DJ CHAPO"
+      ],
+      "dj": "DJ CHAPO",
+      "youtubeUrl": "https://youtu.be/Xp47YYu8u9g?si=7x9TzwagTe4wEQm_",
+      "duration": "16:32",
+      "cover": "assets/episodes/photo-mx231d9p.jpg",
+      "description": "",
+      "chapter": 2,
+      "number": 12,
+      "standalone": false
     }
   ]
 }
