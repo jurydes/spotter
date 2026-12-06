@@ -310,6 +310,23 @@
       "chapter": 2,
       "number": 12,
       "standalone": false
+    },
+    {
+      "title": "VIBETGK, BRICK BAZUKA, PASTOR NAPAS, CHI CHI X DJ CHAPO",
+      "artists": [
+        "VIBETGK",
+        "BRICK BAZUKA",
+        "PASTOR NAPAS",
+        "CHI CHI"
+      ],
+      "dj": "DJ CHAPO",
+      "youtubeUrl": "https://youtu.be/_-kziu8iK_k?si=dOeQy6gK3d4R_E7r",
+      "duration": "20:40",
+      "cover": "assets/episodes/photo-mxcasxj5.jpg",
+      "description": "",
+      "chapter": 2,
+      "number": 13,
+      "standalone": false
     }
   ]
 }
