@@ -210,7 +210,7 @@
       "stock": {
         "M": 3,
         "L": 5,
-        "XL": 2,
+        "XL": 0,
         "2XL": 0
       },
       "showStock": true,
