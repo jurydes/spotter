@@ -327,6 +327,25 @@
       "chapter": 2,
       "number": 13,
       "standalone": false
+    },
+    {
+      "title": "ALPHAVITE, ШУММ, MASHA HIMA, ИЗТОЛПЫ, SECTOR x DJ GOLOVINA",
+      "artists": [
+        "ALPHAVITE",
+        "ШУММ",
+        "MASHA HIMA",
+        "ИЗТОЛПЫ",
+        "SECTOR",
+        "DJ GOLOVINA"
+      ],
+      "dj": "DJ GOLOVINA",
+      "youtubeUrl": "https://youtu.be/WiXw6KPUSnM?si=SjvC4wv_oNFySda_",
+      "duration": "19:50",
+      "cover": "assets/episodes/photo-mxn4412u.jpg",
+      "description": "",
+      "chapter": 2,
+      "number": 14,
+      "standalone": false
     }
   ]
 }
