@@ -640,6 +640,7 @@ function qtyInCart(productId, size){
   return item ? item.qty : 0;
 }
 function addToCart(productId, size, qty){
+  if (CONFIG.salesPaused) return false;
   const room = availableFor(productId, size);
   if (room <= 0) return false;
   const add = Math.min(qty, room);
@@ -855,7 +856,7 @@ function eventHeroHtml(ev){
      Boosty, а не сайт, и «осталось 40 из 40», которое никогда не меняется,
      хуже, чем ничего. Голое «всего 40 мест» тоже убрано — по просьбе. */
   const howTo = eventHowToHtml(ev);
-  const rules = eventTelegramUrl(ev) ? '' : `<p class="ev-rules">${howTo
+  const rules = eventTelegramUrl(ev) || CONFIG.salesPaused ? '' : `<p class="ev-rules">${howTo
     ? ''
     : 'Билет придёт в Telegram после оформления. '}Вход${ev.age ? ' ' + escapeHtml(ev.age) : ''}, <b>паспорт обязателен</b> — без документа не пустят.</p>`;
 
@@ -893,10 +894,13 @@ function eventTelegramUrl(ev){
 
 function eventHowToHtml(ev){
   const url = ev && typeof ev.ticketUrl === 'string' ? ev.ticketUrl.trim() : '';
-  if (!url) return '';
   if (eventTelegramUrl(ev)){
     return `<div class="ev-buy-row"><button class="btn ev-buy" type="button" data-event-signup aria-haspopup="dialog">Записаться на съемки</button></div>`;
   }
+  if (CONFIG.salesPaused){
+    return '<div class="ev-buy-row"><button class="btn ev-buy" type="button" disabled>Продажа билетов на паузе</button></div>';
+  }
+  if (!url) return '';
   const tier = ev.boostyTier ? String(ev.boostyTier).trim() : '';
   // Шаги описаны здесь, а не в данных: это не текст про конкретный концерт,
   // а то, как у нас вообще устроен вход. Меняется только уровень подписки.
@@ -1038,7 +1042,7 @@ function renderHome(){
             : '<span class="home-merch-strip-photo-empty" aria-hidden="true">SPOTTER</span>'}
         </span>
         <span class="home-merch-strip-copy">
-          <span class="home-merch-strip-kicker mono">${escapeHtml(merchTag(p) || 'На витрине')}</span>
+          <span class="home-merch-strip-kicker mono">${CONFIG.salesPaused ? 'Продажи на паузе' : escapeHtml(merchTag(p) || 'На витрине')}</span>
           <strong>${escapeHtml(p.name)}</strong>
           <span class="home-merch-strip-price mono">
             ${formatPrice(p.price)}
@@ -1639,6 +1643,9 @@ function qtyInCartForProduct(productId){
   return cart.filter(c => c.productId === productId).reduce((a,c) => a + c.qty, 0);
 }
 function buyButtonHtml(product){
+  if (CONFIG.salesPaused){
+    return '<button class="btn buy-btn" type="button" disabled>Продажи временно закрыты</button>';
+  }
   // Товар уже в корзине — вместо повторного добавления даём переход в корзину.
   if (qtyInCartForProduct(product.id) > 0){
     return `<button class="btn-outline buy-btn" data-open-cart="${product.id}">Посмотреть корзину</button>`;
@@ -1663,7 +1670,7 @@ function buyButtonHtml(product){
    версия config.js без этого поля, опрос для него останется включённым,
    как был. Выключает только явное false. */
 function surveyEnabled(){
-  return CONFIG.surveyEnabled !== false;
+  return !CONFIG.salesPaused && CONFIG.surveyEnabled !== false;
 }
 // Размер скидки за опрос. Через функцию, а не напрямую: config.js у части
 // посетителей может быть старым, без этого поля — тогда 0, и всё, что
@@ -1717,8 +1724,7 @@ function productCardHtml(p, tagText){
       <div class="card-body">
         <h3>${escapeHtml(p.name)}</h3>
         ${priceBlockHtml(p)}
-        ${stockFlagHtml(p)}
-        ${leadTimeHtml(p)}
+        ${CONFIG.salesPaused ? '' : stockFlagHtml(p) + leadTimeHtml(p)}
         ${buyButtonHtml(p)}
         ${surveyButtonHtml(p, 'survey-btn')}
       </div>
@@ -1745,6 +1751,7 @@ function renderMerch(){
       <div class="section-head">
         <h2>Мерч</h2>
       </div>
+      ${CONFIG.salesPaused ? '<p class="field-note sales-pause-note">Мерч можно посмотреть. Заказы временно не принимаем.</p>' : ''}
       ${categories.length > 2 ? `
       <div class="filters">
         ${categories.map(c=>`<button data-filter="${escapeHtml(c)}" class="${c===activeFilter?'active':''}">${escapeHtml(c)}</button>`).join('')}
@@ -2470,8 +2477,8 @@ function renderModal(){
      выглядит сломанной. */
   const sizesHtml = p.sizes.map(s=>{
     const left = availableFor(p.id, s);
-    const out = showsStock(p) ? left <= 0 : soldOut(p);
-    const count = showsStock(p) && left > 0
+    const out = !CONFIG.salesPaused && (showsStock(p) ? left <= 0 : soldOut(p));
+    const count = !CONFIG.salesPaused && showsStock(p) && left > 0
       ? `<span class="sz-n ${left <= LOW_STOCK ? 'low' : ''}">${left}</span>` : '';
     return `<button class="size-btn ${count ? 'has-count' : ''} ${s===modalSize?'active':''} ${out?'sold-out':''}" data-size="${escapeHtml(s)}"><span class="sz">${escapeHtml(s)}</span>${count}</button>`;
   }).join('');
@@ -2489,7 +2496,8 @@ function renderModal(){
   // разобранный → сказать об этом прямо здесь. Именно кнопка и объясняет
   // тупик, в который привёл клик по зачёркнутому размеру.
   let addLabel = 'Добавить в корзину', addDisabled = false;
-  if (!modalSize){ addLabel = 'Выберите размер'; addDisabled = true; }
+  if (CONFIG.salesPaused){ addLabel = 'Продажи временно закрыты'; addDisabled = true; }
+  else if (!modalSize){ addLabel = 'Выберите размер'; addDisabled = true; }
   else if (availableForSize <= 0){ addLabel = 'Этого размера нет'; addDisabled = true; }
 
   const qtyCap = availableForSize;
@@ -2514,16 +2522,16 @@ function renderModal(){
       <div>
         <span class="field-label">Количество</span>
         <div class="qty-row">
-          <button class="qty-btn" id="qtyMinus" ${modalQty<=1?'disabled':''}>−</button>
+          <button class="qty-btn" id="qtyMinus" ${CONFIG.salesPaused || modalQty <= 1 ? 'disabled' : ''}>−</button>
           <span class="qty-val" id="qtyVal">${modalQty}</span>
-          <button class="qty-btn" id="qtyPlus" ${modalSize && modalQty < qtyCap ? '' : 'disabled'}>+</button>
-          <span class="stock-note">${!modalSize
+          <button class="qty-btn" id="qtyPlus" ${!CONFIG.salesPaused && modalSize && modalQty < qtyCap ? '' : 'disabled'}>+</button>
+          <span class="stock-note">${CONFIG.salesPaused ? '' : !modalSize
             ? 'выберите размер'
             : ((showsStock(p) || usesEdition(p)) ? `осталось: ${Math.max(availableForSize,0)}` : '')}</span>
         </div>
       </div>
-      ${leadTimeHtml(p, 'lead-time-modal')}
-      <button class="btn" id="addToCartBtn" ${addDisabled?'disabled style="opacity:.4;cursor:not-allowed;"':''}>${addLabel}</button>
+      ${CONFIG.salesPaused ? '' : leadTimeHtml(p, 'lead-time-modal')}
+      <button class="btn" id="addToCartBtn" ${addDisabled ? 'disabled' : ''}>${addLabel}</button>
       ${modalMsg ? `<div class="add-msg">${escapeHtml(modalMsg)}</div>` : ''}
       ${inCart > 0 ? `<button class="btn-outline" id="modalCartBtn">Посмотреть корзину</button>` : ''}
       ${surveyDiscount() ? `
@@ -2802,6 +2810,11 @@ bindEl('drawerOverlay', 'click', closeDrawer);
 function renderDrawer(){
   const body = document.getElementById('drawerBody');
   const foot = document.getElementById('drawerFoot');
+  if (CONFIG.salesPaused && !(placedOrder?.delivered && cart.length === 0)){
+    body.innerHTML = '<div class="empty-cart">Заказы временно не принимаем.</div>';
+    foot.innerHTML = '<button class="btn btn-full" type="button" disabled>Продажи временно закрыты</button>';
+    return;
+  }
 
   // Экран оформленного заказа. Показывается вместо корзины и переживает
   // перезагрузку: вернувшийся через час человек должен увидеть свой заказ,
@@ -2841,7 +2854,7 @@ function renderDrawer(){
       </div>`;
     foot.innerHTML = placedOrder.delivered ? `
       <a class="btn-outline btn-full" href="https://t.me/${escapeHtml(CONFIG.telegramUsername)}" target="_blank" rel="noopener">Написать нам в Telegram</a>
-      <button class="link-btn" id="newOrderBtn">Оформить ещё один заказ</button>` : `
+      ${CONFIG.salesPaused ? '' : '<button class="link-btn" id="newOrderBtn">Оформить ещё один заказ</button>'}` : `
       <button class="btn btn-full" id="copyBtn">Скопировать заказ</button>
       <a class="btn-outline btn-full" href="${escapeHtml(placedOrder.url)}" target="_blank" rel="noopener">Открыть Telegram</a>
       <div class="add-msg" id="copyMsg"></div>
@@ -2850,7 +2863,7 @@ function renderDrawer(){
     if (copyBtn) copyBtn.addEventListener('click', ()=>copyOrder(placedOrder.text));
     // Единственный путь к новому заказу — осознанное нажатие. Именно это
     // и защищает от «кажется, не прошло, оформлю ещё разок».
-    document.getElementById('newOrderBtn').addEventListener('click', ()=>{
+    document.getElementById('newOrderBtn')?.addEventListener('click', ()=>{
       clearPlacedOrder();
       renderDrawer();
       render();
@@ -3353,6 +3366,7 @@ function duplicateInCart(){
    как "оплаченное", только резервирует остаток и формирует заявку.
    ===================================================================== */
 async function handleCheckout(){
+  if (CONFIG.salesPaused) return;
   const errEl = document.getElementById('checkoutError');
   const name = (checkoutForm.name || '').trim();
   const phone = (checkoutForm.phone || '').trim();

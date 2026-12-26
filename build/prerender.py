@@ -322,20 +322,22 @@ def stock_flag(p):
     return ''
 
 
-def merch_card(p):
+def merch_card(p, sales_paused):
     images = p.get('images') or []
     photo = ('<div class="ph-photo viewfinder"><img src="/{}" alt="{}" loading="lazy"></div>'
              .format(esc(images[0]), esc(p.get('name'))) if images else '')
-    stock = stock_flag(p)
+    stock = '' if sales_paused else stock_flag(p)
     lead = ('<div class="lead-time mono">{}</div>'.format(esc(str(p['leadTime']).strip()))
-            if str(p.get('leadTime') or '').strip() else '')
+            if not sales_paused and str(p.get('leadTime') or '').strip() else '')
+    status = ('<button class="btn buy-btn" type="button" disabled>Продажи временно закрыты</button>'
+              if sales_paused else '')
     return (
         '<div class="merch-card">{photo}<div class="card-body">'
         '<h3>{name}</h3><div class="price">{price}&nbsp;₽</div>{stock}{lead}'
-        '<p class="desc">{desc}</p></div></div>'
+        '<p class="desc">{desc}</p>{status}</div></div>'
     ).format(photo=photo, lead=lead, name=esc(p.get('name')),
              price='{:,}'.format(int(p.get('price') or 0)).replace(',', ' '),
-             stock=stock, desc=multiline(p.get('description')))
+             stock=stock, desc=multiline(p.get('description')), status=status)
 
 
 def episodes_section(episodes, bios, aliases, heading='Выпуски'):
@@ -344,7 +346,7 @@ def episodes_section(episodes, bios, aliases, heading='Выпуски'):
             '<div class="ep-grid">{}</div></div></section>').format(heading, cards)
 
 
-def merch_section(merch, heading='Мерч'):
+def merch_section(merch, sales_paused):
     # Ровно то же правило, что в visibleMerch() на сайте: скрыт только тот,
     # у кого явно active: false. Товар без поля показывается.
     shown = [p for p in merch if p.get('active') is not False]
@@ -356,9 +358,11 @@ def merch_section(merch, heading='Мерч'):
              + [p for p in shown if not p.get('isNew') and not p.get('popular')])
     if not shown:
         return ''
-    cards = ''.join(merch_card(p) for p in shown)
-    return ('<section><div class="wrap"><div class="section-head"><h2>{}</h2></div>'
-            '<div class="merch-grid">{}</div></div></section>').format(heading, cards)
+    cards = ''.join(merch_card(p, sales_paused) for p in shown)
+    note = ('<p class="field-note sales-pause-note">Мерч можно посмотреть. Заказы временно не принимаем.</p>'
+            if sales_paused else '')
+    return ('<section><div class="wrap"><div class="section-head"><h2>Мерч</h2></div>'
+            '{}<div class="merch-grid">{}</div></div></section>').format(note, cards)
 
 
 def hero_section(ep, bios, aliases):
@@ -393,7 +397,7 @@ def parse_lineup(lines):
     return out
 
 
-def event_section(ev):
+def event_section(ev, sales_paused):
     """Афиша в тексте страницы. Концерт — самое «ищущееся», что есть на
     сайте: дата, место и два десятка имён, которые люди набирают руками."""
     if not ev:
@@ -408,7 +412,7 @@ def event_section(ev):
               .format(esc(ev['poster']), esc(ev.get('title'))) if ev.get('poster') else '')
     when = ' · '.join(x for x in [ev.get('date'), ev.get('place')] if x)
     rules = ''
-    if not event_telegram_url(ev):
+    if not sales_paused and not event_telegram_url(ev):
         terms = '' if ticket_url(ev) else 'Билет придёт в Telegram после оформления. '
         age = ' ' + esc(ev['age']) if ev.get('age') else ''
         rules = '<p class="ev-rules">{}Вход{}, <b>паспорт обязателен</b>.</p>'.format(terms, age)
@@ -424,7 +428,7 @@ def event_section(ev):
     ).format(poster=poster, age=(' · ' + esc(ev['age'])) if ev.get('age') else '',
              title=esc(ev.get('title') or 'SPOTTER LIVE'), when=esc(when),
              note='<p class="lead">{}</p>'.format(multiline(ev['note'])) if ev.get('note') else '',
-             groups=groups, howto=event_howto(ev), rules=rules)
+             groups=groups, howto=event_howto(ev, sales_paused), rules=rules)
 
 
 def plural(n, one, few, many):
@@ -458,7 +462,7 @@ def event_telegram_url(ev):
     return bool(re.fullmatch(r'https://t\.me/[a-z0-9_]+/?', ticket_url(ev), re.I))
 
 
-def event_howto(ev):
+def event_howto(ev, sales_paused):
     """Порядок действий и ссылка — то же, что рисует eventHowToHtml на сайте.
 
     Ссылки наружу поисковику видеть полезно, а вот шаги важнее для человека,
@@ -468,6 +472,9 @@ def event_howto(ev):
     if event_telegram_url(ev):
         return ('<div class="ev-buy-row"><a class="btn ev-buy" href="{}" '
                 'target="_blank" rel="noopener">Записаться на съемки</a></div>').format(esc(url))
+    if sales_paused:
+        return ('<div class="ev-buy-row"><button class="btn ev-buy" type="button" disabled>'
+                'Продажа билетов на паузе</button></div>')
     if not url:
         price = ev.get('ticketPrice')
         return ('<div class="ev-buy-row"><span class="ev-price mono">Билет {} ₽</span></div>'
@@ -502,7 +509,7 @@ def about_section(about, quote):
 
 
 # --- разметка для поисковиков (Schema.org) -------------------------------
-def event_json_ld(ev):
+def event_json_ld(ev, sales_paused):
     """Разметка концерта. По ней поисковик показывает карточку события —
     с датой, местом и ценой прямо в выдаче."""
     if not ev:
@@ -526,10 +533,10 @@ def event_json_ld(ev):
     # Продажа на стороне: в разметке указываем, где покупают, но не цену.
     # Цену там задаёт уровень подписки, и вписать сюда своё число значило бы
     # пообещать в выдаче сумму, которой по ссылке нет.
-    if ticket_url(ev) and not event_telegram_url(ev):
+    if not sales_paused and ticket_url(ev) and not event_telegram_url(ev):
         block['offers'] = {'@type': 'Offer', 'url': ticket_url(ev),
                            'availability': 'https://schema.org/InStock'}
-    elif ev.get('ticketPrice') is not None:
+    elif not sales_paused and ev.get('ticketPrice') is not None:
         block['offers'] = {'@type': 'Offer', 'price': ev['ticketPrice'], 'priceCurrency': 'RUB',
                            'url': SITE + '/',
                            'availability': 'https://schema.org/InStock'
@@ -639,6 +646,8 @@ def main():
     artists = read_json('data/artists.json', 'artists')
     bios = {a['name']: a.get('bio', '') for a in artists if a.get('name')}
     aliases, about, quote = read_config_bits()
+    with open(os.path.join(ROOT, 'js', 'config.js'), encoding='utf-8') as f:
+        sales_paused = bool(re.search(r'^\s*salesPaused:\s*true\b', f.read(), re.M))
     # Событие необязательно: пока концерт не объявлен, файла может не быть
     # вовсе, и это не повод валить сборку.
     events = read_json_optional('data/event.json', 'event')
@@ -659,13 +668,13 @@ def main():
     upcoming = None if event else read_upcoming()
     if upcoming and upcoming_done(upcoming, episodes):
         upcoming = None
-    first_screen = (event_section(event) if event
+    first_screen = (event_section(event, sales_paused) if event
                     else upcoming_section(upcoming, aliases) if upcoming
                     else hero_section(latest, bios, aliases))
     home_body = (first_screen
                  + about_section(about, quote)
                  + episodes_section(episodes, bios, aliases, 'Выпуски')
-                 + merch_section(merch))
+                 + merch_section(merch, sales_paused))
     if event:
         home_title = '{} · {} — {}'.format(
             event.get('title') or 'SPOTTER LIVE', event.get('date') or '',
@@ -676,7 +685,7 @@ def main():
         # обещало бы в выдаче сумму, которой по ссылке нет.
         home_desc = 'Живой концерт SPOTTER LIVE {}, {}. {}.{}'.format(
             event.get('date') or '', event.get('place') or '', ', '.join(names[:12]),
-            '' if ticket_url(event) else ' Билет {} ₽.'.format(event.get('ticketPrice')))
+            '' if sales_paused or ticket_url(event) else ' Билет {} ₽.'.format(event.get('ticketPrice')))
         home_desc = re.sub(r'\s+', ' ', home_desc).strip()[:300]
     else:
         home_title = 'SPOTTER LIVE — русский грайм вживую, в один заход'
@@ -687,7 +696,7 @@ def main():
     # в мессенджерах он должен быть полным адресом, иначе карточка пустая.
     home_og = '{}/{}'.format(SITE, latest['cover']) if latest.get('cover') else None
     home = build_page(shell, home_body, home_title, home_desc, SITE + '/', og_image=home_og)
-    home = home.replace('</head>', json_ld(episodes) + event_json_ld(event) + '\n</head>', 1)
+    home = home.replace('</head>', json_ld(episodes) + event_json_ld(event, sales_paused) + '\n</head>', 1)
     write('index.html', home, made)
 
     # --- разделы ---------------------------------------------------------
@@ -700,7 +709,7 @@ def main():
         'merch': (
             'Мерч SPOTTER — худи и футболки проекта',
             'Официальный мерч SPOTTER LIVE: худи и футболки ограниченным тиражом.',
-            merch_section(merch) or '<section><div class="wrap"><h2>Мерч</h2></div></section>',
+            merch_section(merch, sales_paused) or '<section><div class="wrap"><h2>Мерч</h2></div></section>',
         ),
     }
     for name in STATIC_PAGES:

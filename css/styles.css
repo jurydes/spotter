@@ -281,6 +281,8 @@
     transition:background .15s;
   }
   .btn:hover{background:var(--accent-dim);}
+  .btn:disabled,.btn:disabled:hover{background:var(--surface-2);color:var(--paper-dim);cursor:not-allowed;}
+  .sales-pause-note{margin-bottom:16px;}
   .btn-outline{
     display:inline-block;background:none;color:var(--paper);border:1px solid var(--line);
     font-family:var(--f-mono);font-size:14px;letter-spacing:0.04em;text-transform:uppercase;

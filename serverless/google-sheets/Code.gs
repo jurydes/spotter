@@ -50,7 +50,11 @@ var ORDER_COLUMNS = [
 ];
 var FIXED_COLUMNS = BASE_COLUMNS.concat(ORDER_COLUMNS);
 
+// Временная пауза заказов и опросов, включая открытые ранее вкладки.
+var SALES_PAUSED = true;
+
 function doPost(e) {
+  if (SALES_PAUSED) return json_({ ok: false, message: 'Продажи временно закрыты.' });
   var lock = LockService.getScriptLock();
   // Без замка два одновременных запроса могут оба не найти строку по id
   // и завести её дважды — ровно та гонка, из-за которой раскладка
